@@ -182,7 +182,7 @@
         learned (proposal/forecast draft/view (assoc draft/start-save :current (readout current)) p)
         ledger (assoc-in parts/initial [:saved :current] (readout current))
         saved (:saved (split/split-row ledger parts/plan))]
-    (is (= 1/10 (proposal/post part)))
+    (is (= 1/10 (proposal/part-posterior part)))
     (is (= 0 (proposal/fill-chance part nil)))
     (is (= 9/50 (proposal/fill-chance part (readout current))))
     (is (= 0 (get plain #{true} 0) (get plain #{true false} 0)))

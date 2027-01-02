@@ -1,10 +1,8 @@
 (ns futon2.aif.wm.plan-split-row
-  "SituatedSplitRow at 6eb3288f90. A row id asks for a split. A proposal
-   names a draft for review. Each is one plan entry.
-   The forecast reads only shares and goals and assumes unreviewed,
-   unbuilt, independent parts. A reviewed proposal or built part would
-   be priced wrongly. The caller keeps to that domain. No proposal is
-   installed here. Only the initial decision is scored."
+  "SituatedSplitRow at 761fc87acf. A question and a draft review are
+   separate plan entries. A part's pass chance is conditional on its
+   needs being done. A cause shared by two passes is counted twice.
+   Installation for the forecast only changes a hypothetical table."
   (:require [clojure.set :as set]
             [futon2.aif.wm.lifecycle-click :as click]
             [futon2.aif.wm.lifecycle-first-step :as step]
@@ -14,14 +12,14 @@
 (defn prob [b]
   (plan/pass (plan/bound b)))
 
-(defn post [part]
+(defn part-posterior [part]
   (click/update (:share part) :passing-witness))
 
 (defn fill-chance
   "SituatedSplitRow.fillChance. A missing comparison names the part."
   [part current]
   {:pre [(map? part)]}
-  (let [b (post part)
+  (let [b (part-posterior part)
         win (click/wins current b)]
     (cond
       (= :unseparated-attempt (:refusal win)) {:refusal [:unseparated-attempt (:id part)]}
@@ -43,40 +41,85 @@
   [saved proposal]
   (split/shares-match? saved proposal))
 
-(defn- accepted [proposal current]
-  {:pre [(map? proposal)]}
+(defn- flat-piece? [part]
+  (and (empty? (:needs part)) (nil? (:built part))))
+
+(defn- flat-part? [proposal]
+  (and (empty? (get-in proposal [:parent :needs]))
+       (every? flat-piece? (:parts proposal))))
+
+(defn- repeated-part [parts]
+  (let [n (count parts)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i seen #{}]
+      (when (< i n)
+        (let [id (:id (get parts i))]
+          (if (contains? seen id) id (recur (inc' i) (conj seen id))))))))
+
+(defn- part-rates [saved proposal]
   (let [parts (vec (:parts proposal))
         i 0]
     ^{:decreases (-' (count parts) i)}
+    (loop [i i rates {}]
+      (if (= i (count parts))
+        rates
+        (let [part (get parts i)]
+          (if (:built part)
+            (recur (inc' i) rates)
+            (let [rate (fill-chance part (:current saved))]
+              (if (:refusal rate)
+                rate
+                (recur (inc' i) (assoc rates (:id part) rate))))))))))
+
+(defn- accepted [saved proposal rates p]
+  {:pre [(map? proposal) (map? rates)]}
+  (let [parts (vec (:parts proposal))
+        i 0
+        flat (flat-part? proposal)]
+    ^{:decreases (-' (count parts) i)}
     (loop [i i units {}]
       (if (= i (count parts))
-        (plan/mass units #{})
+        (if flat
+          (plan/mass units #{} nil {:scale p :law {}})
+          (plan/mass-by saved (split/install saved proposal) units #{}
+                        {:grants {} :scale p :law {}}))
         (let [part (get parts i)
-              rate (fill-chance part current)]
-          (if (:refusal rate)
-            rate
-            (recur (inc' i) (assoc units i {:goal (:goal part) :rate rate}))))))))
+              id (:id part)]
+          (recur (inc' i) (if (:built part)
+                            units
+                            (assoc units i {:id id :kind :row :goal (:goal part)
+                                            :rate (get rates id)}))))))))
 
-(defn- refused [saved attempts proposal]
+(defn- positive-mass? [cell]
+  (pos? (second cell)))
+
+(defn- refused [saved attempts proposal p accepted]
   (let [id (parent proposal)
-        fallback (if (contains? attempts id) #{id} #{})]
-    (plan/mass (plan/units [] saved {:squares #{}} fallback) #{})))
+        units (if (contains? attempts id)
+                {0 {:id id :kind :row :rate (plan/rate saved id)
+                    :goal (get (get-in saved [:mission :want-of]) id #{})}}
+                {})
+        context {:grants {} :scale (-' 1 p) :law accepted}]
+    (if (plan/free? saved)
+      (plan/mass units #{} nil context)
+      (plan/mass-by saved saved units #{} context))))
 
-(defn- law [saved attempts proposal]
-  (let [yes (accepted proposal (:current saved))]
-    (if (:refusal yes)
-      yes
-      (let [p (approval proposal)
-            no (refused saved attempts proposal)]
-        (into {} (filter (comp pos? val))
-              (merge-with + (update-vals yes #(* p %))
-                          (update-vals no #(* (- 1 p) %))))))))
+(defn- law [saved attempts proposal rates]
+  (let [p (approval proposal)]
+    (into {} (filterv positive-mass?
+                      (refused saved attempts proposal p (accepted saved proposal rates p))))))
 
 (defn forecast
   "SituatedSplitRow.forecast. The distribution is over gains alone."
   [view saved proposal]
-  (let [ids (plan/attempts view saved)]
-    (if (:refusal ids) ids (law saved ids proposal))))
+  (let [repeated (repeated-part (vec (:parts proposal)))
+        ids (plan/attempts view saved)]
+    (cond
+      (:refusal ids) ids
+      repeated {:refusal [:duplicate-part-id repeated]}
+      :else (let [rates (part-rates saved proposal)]
+              (if (:refusal rates) rates (law saved ids proposal rates))))))
 
 (defn row-id [candidate]
   (if (string? candidate) candidate (parent candidate)))
@@ -84,19 +127,17 @@
 (defn ready-entry? [saved candidate]
   (or (string? candidate) (shares-match? saved candidate)))
 
-(defn- chance-for [saved attempts candidate]
-  (if (string? candidate)
-    (plan/mass {candidate {:goal (get-in saved [:mission :want-of candidate] #{})
-                           :rate (plan/added)}} #{})
-    (law saved attempts candidate)))
-
 (defn- split-entry [saved candidate]
+  {:pre [(map? saved) (or (string? candidate) (map? candidate))]}
   (let [id (row-id candidate)
-        entry {:row-id id :square {:then (get-in saved [:mission :want-of id] #{})}}]
+        goals (get-in saved [:mission :want-of])
+        entry {:row-id id :square {:then (get goals id #{})}}]
     (if (string? candidate)
       (assoc entry :kind :question)
-      (assoc entry :kind :split :pattern (get-in candidate [:fit 0 :pattern])
-             :proposal candidate))))
+      (-> entry
+          (assoc :kind :split)
+          (assoc :pattern (get-in candidate [:fit 0 :pattern]))
+          (assoc :proposal candidate)))))
 
 (defn- combine [starts gains]
   (reduce-kv (fn [result start p]
@@ -105,7 +146,100 @@
                           result gains))
              {} starts))
 
-(defn- predict [saved entries attempts laws partial start]
+(defn- split-kind? [entry]
+  (contains? #{:question :split} (:kind entry)))
+
+(defn- selected [entries squares]
+  (let [n (count entries)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i chosen []]
+      (if (= i n)
+        chosen
+        (let [entry (get entries i)]
+          (recur (inc' i) (if (and (contains? squares i) (split-kind? entry))
+                            (conj chosen i)
+                            chosen)))))))
+
+(defn- simple? [saved entries chosen]
+  (let [n (count chosen)
+        i 0]
+    (and (plan/free? saved)
+         ^{:decreases (-' n i)}
+         (loop [i i]
+           (or (= i n)
+               (let [entry (get entries (get chosen i))]
+                 (and (or (= :question (:kind entry))
+                          (flat-part? (:proposal entry)))
+                      (recur (inc' i)))))))))
+
+(defn- branch-table [saved entries chosen yes rates]
+  (let [n (count chosen)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i table saved excluded #{} fresh {} grants {}]
+      (if (= i n)
+        {:table table :excluded excluded :fresh fresh :grants grants}
+        (let [key (get chosen i)
+              entry (get entries key)
+              id (plan/owner entry)
+              ok (contains? yes key)]
+          (cond
+            (= :question (:kind entry))
+            (recur (inc' i) table (conj excluded id) fresh
+                   (if ok (assoc grants id (plan/yields entries key)) grants))
+            ok
+            ;; With no feasibility reading, child keeps the part's share.
+            ;; Credit reads the installed goal, fill and needs.
+            (recur (inc' i) (split/install table (:proposal entry))
+                   (conj excluded id) (into fresh (get rates key)) grants)
+            :else (recur (inc' i) table excluded fresh grants)))))))
+
+(defn- work-draws [saved attempts excluded fresh]
+  (let [ids (vec (into (set/difference attempts excluded) (keys fresh)))
+        i 0]
+    ^{:decreases (-' (count ids) i)}
+    (loop [i i units {}]
+      (if (= i (count ids))
+        units
+        (let [id (get ids i)
+              rate (if (contains? fresh id) (get fresh id) (plan/rate saved id))]
+          (recur (inc' i) (assoc units i {:id id :kind :row :rate rate})))))))
+
+(defn- ordinary-draws [saved entries ordinary units]
+  (let [indices (vec ordinary)
+        i 0
+        offset (count units)]
+    ^{:decreases (-' (count indices) i)}
+    (loop [i i units units]
+      (if (= i (count indices))
+        units
+        (let [key (get indices i)
+              entry (get entries key)]
+          (recur (inc' i)
+                 (assoc units (+' offset i) {:id (plan/owner entry) :kind :square
+                                            :rate (plan/chance-of saved entry)
+                                            :goal (plan/yields entries key)})))))))
+
+(defn- joint [saved entries attempts data chosen ordinary start]
+  (let [branches (plan/subsets chosen)
+        approval (:approval data)
+        i 0]
+    ^{:decreases (-' (count branches) i)}
+    (loop [i i result {}]
+      (if (= i (count branches))
+        (into {} (filterv positive-mass? result))
+        (let [yes (get branches i)
+              p (plan/weight approval yes)]
+          (if (zero? p)
+            (recur (inc' i) result)
+            (let [branch (branch-table saved entries chosen yes (:rates data))
+                  work (work-draws saved attempts (:excluded branch) (:fresh branch))
+                  draws (ordinary-draws saved entries ordinary work)
+                  context {:grants (:grants branch) :scale p :law result}]
+              (recur (inc' i) (plan/mass-by saved (:table branch) draws start context)))))))))
+
+(defn- legacy-predict [saved entries attempts laws partial start]
   (let [active (filterv #(contains? laws %) (:squares partial))
         remaining (reduce disj attempts (map #(plan/owner (entries %)) active))
         projected (cond-> (update partial :squares #(reduce disj % active))
@@ -118,31 +252,97 @@
                      (merge-with + result (update-vals (ordinary facts) #(* p %))))
                    {} starts)))))
 
-(defn- prediction-for [saved entries menu]
-  (let [ids (plan/attempts-for saved menu)]
-    (if (:refusal ids)
-      ids
-      (let [laws (reduce-kv (fn [laws i entry]
-                              (if (#{:question :split} (:kind entry))
-                                (let [dist (chance-for saved ids (or (:proposal entry) (:row-id entry)))]
-                                  (if (:refusal dist) (reduced dist) (assoc laws i dist)))
-                                laws))
-                            {} entries)]
+(defn- retain-attempts [attempts entries squares]
+  {:pre [(set? attempts) (vector? entries) (set? squares)]}
+  (let [n (count entries)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i retained attempts]
+      (if (= i n)
+        retained
+        (let [entry (get entries i)]
+          (recur (inc' i)
+                 (if (and (contains? squares i) (not (split-kind? entry)))
+                   (disj retained (plan/owner entry))
+                   retained)))))))
+
+(defn- predict [saved entries attempts data partial start]
+  (let [squares (:squares partial)
+        chosen (selected entries squares)
+        attempts (if (and (:displace? data) (= :just-handed (:phase partial)))
+                   (retain-attempts attempts entries squares)
+                   attempts)]
+    (cond
+      (or (empty? chosen) (not= :just-handed (:phase partial)))
+      (plan/hand-over saved entries attempts plan/chance-of partial start)
+      (simple? saved entries chosen) (legacy-predict saved entries attempts (:laws data) partial start)
+      :else (joint saved entries attempts
+                   (assoc data :approval (select-keys (:approval data) chosen))
+                   chosen (set/difference squares (set chosen)) start))))
+
+(defn- prediction-data [saved entries ids]
+  (let [n (count entries)
+        i 0
+        free (plan/free? saved)]
+    ^{:decreases (-' n i)}
+    (loop [i i rates {} approvals {} laws {}]
+      (if (= i n)
+        {:rates rates :approval approvals :laws laws}
+        (let [entry (get entries i)]
+          (case (:kind entry)
+            :question (recur (inc' i) rates
+                             (assoc approvals i {:rate (plan/added)})
+                             (assoc laws i (plan/mix (plan/added) #{} (plan/yields entries i))))
+            :split (let [proposal (:proposal entry)
+                         part-rates (part-rates saved proposal)]
+                     (if (:refusal part-rates)
+                       part-rates
+                       (recur (inc' i) (assoc rates i part-rates)
+                              (assoc approvals i {:rate (approval proposal)})
+                              (if (and free (flat-part? proposal))
+                                (assoc laws i (law saved ids proposal part-rates))
+                                laws))))
+            (recur (inc' i) rates approvals laws)))))))
+
+(defn- repeated-draft-part [entries]
+  (let [n (count entries)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i]
+      (when (< i n)
+        (let [entry (get entries i)
+              repeated (when (= :split (:kind entry))
+                         (repeated-part (vec (get-in entry [:proposal :parts]))))]
+          (if repeated repeated (recur (inc' i))))))))
+
+(defn- prediction-for [saved entries menu displace?]
+  (let [ids (plan/attempts-for saved menu)
+        repeated (repeated-draft-part entries)]
+    (cond
+      (:refusal ids) ids
+      repeated {:refusal [:duplicate-part-id repeated]}
+      :else
+      (let [laws (prediction-data saved entries ids)
+            laws (if (:refusal laws) laws (assoc laws :displace? displace?))]
         (if (:refusal laws) laws (partial predict saved entries ids laws))))))
 
 (defn- catalogue [saved base candidates]
   (into base (map #(split-entry saved %) (distinct candidates))))
 
 (defn prediction
-  "SituatedSplitRow.prediction. Prepare one law per question or proposal."
-  [view saved proposals]
-  (let [menu (click/actions view saved)]
-    (if (:refusal menu)
-      menu
-      (let [base (plan/mission-entries view saved menu)]
-        (if (:refusal base)
-          base
-          (prediction-for saved (catalogue saved base proposals) menu))))))
+  "SituatedSplitRow.prediction. With displace? true, a selected ordinary
+   entry replaces its owner's attempt in a just-handed plan."
+  ([view saved proposals]
+   (prediction view saved proposals false))
+  ([view saved proposals displace?]
+   {:pre [(boolean? displace?)]}
+   (let [menu (click/actions view saved)]
+     (if (:refusal menu)
+       menu
+       (let [base (plan/mission-entries view saved menu)]
+         (if (:refusal base)
+           base
+           (prediction-for saved (catalogue saved base proposals) menu displace?)))))))
 
 (defn- ready-splits? [saved entries squares i]
   {:pre [(vector? entries) (integer? i) (<= 0 i) (<= i (count entries))]
@@ -155,39 +355,157 @@
         (recur saved entries squares (inc' i))))
     true))
 
+(defn- part-id [part] (:id part))
+
+(defn- depends-on? [a b]
+  (contains? (set (get-in a [:parent :needs])) (parent b)))
+
+(defn- compatible? [a b]
+  (or (not= :split (:kind b))
+      (let [a (:proposal a)
+            b (:proposal b)
+            names-a (set (mapv part-id (:parts a)))
+            names-b (set (mapv part-id (:parts b)))]
+        (and (empty? (set/intersection names-a names-b))
+             (not (depends-on? a b))
+             (not (depends-on? b a))))))
+
+(defn- separate-reviews? [entries chosen]
+  (let [n (count chosen)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i]
+      (or (= i n)
+          (let [entry (get entries (get chosen i))
+                j (inc' i)]
+            (and (or (not= :split (:kind entry))
+                     ^{:decreases (-' n j)}
+                     (loop [j j]
+                       (or (= j n)
+                           (and (compatible? entry (get entries (get chosen j)))
+                                (recur (inc' j))))))
+                 (recur (inc' i))))))))
+
 (defn allowed
-  "SituatedSplitRow.allowed. The ordinary predicate checks named fits
-   and distinct owners and yields. Only selected proposals need matching shares."
+  "SituatedSplitRow.allowed. Selected reviews need matching shares,
+   disjoint part names and no dependency between their parents."
   [saved entries eligibility squares joinings]
   {:pre [(map? saved) (vector? entries)]}
   (and (plan/good? saved entries eligibility squares joinings)
-       (ready-splits? saved entries squares 0)))
+       (ready-splits? saved entries squares 0)
+       (separate-reviews? entries (selected entries squares))))
+
+(defn- part-facts [parts facts]
+  (let [parts (vec parts)
+        n (count parts)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i facts facts]
+      (if (= i n)
+        facts
+        (recur (inc' i) (set/union facts (:goal (get parts i))))))))
+
+(defn- proposal-facts [proposals]
+  (let [proposals (vec proposals)
+        n (count proposals)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i facts #{}]
+      (if (= i n)
+        facts
+        (recur (inc' i) (part-facts (:parts (get proposals i)) facts))))))
+
+(defn- split-trial-data [saved menu entries proposals displace?]
+  {:entries entries
+   :facts (proposal-facts proposals)
+   :prediction (prediction-for saved entries menu displace?)
+   :allowed (partial allowed saved)})
 
 (defn prepared
-  "The split trial inputs shared by scoring and replay."
-  [view saved proposals horizon]
-  {:pre [(map? view) (map? saved)]}
-  (plan/trial-for
-   view saved horizon
-   (fn [menu base]
-     (let [entries (catalogue saved base proposals)]
-       {:entries entries
-        :facts (reduce set/union #{} (mapcat #(map :goal (:parts %)) proposals))
-        :prediction (prediction-for saved entries menu)
-        :allowed (partial allowed saved)}))))
+  "The split trial inputs shared by scoring and replay. The caller may
+   opt into displacing attempts owned by selected ordinary entries."
+  ([view saved proposals horizon]
+   (prepared view saved proposals horizon false))
+  ([view saved proposals horizon displace?]
+   {:pre [(map? view) (map? saved) (boolean? displace?)]}
+   (let [options {:proposals proposals :displace? displace?}]
+     (plan/trial-for
+      view saved horizon
+      (fn [menu base]
+        (let [proposals (:proposals options)
+              entries (catalogue saved base proposals)]
+          (split-trial-data saved menu entries proposals (:displace? options))))))))
+
+(defn- pattern-entry-present? [entries entry i]
+  {:pre [(vector? entries) (integer? i) (<= 0 i) (<= i (count entries))]
+   :decreases (-' (count entries) i)}
+  (and (< i (count entries))
+       (or (= entry (get entries i))
+           (recur entries entry (inc' i)))))
+
+(defn- context-entries [base admissible]
+  (let [n (count base)
+        i 0]
+    ^{:decreases (-' n i)}
+    (loop [i i entries [] eligibility []]
+      (if (= i n)
+        {:entries entries :eligibility eligibility}
+        (let [entry (get base i)]
+          (if (pattern-entry-present? entries entry 0)
+            (recur (inc' i) entries eligibility)
+            (recur (inc' i) (conj entries entry)
+                   (conj eligibility (when-not (= :request (:kind entry))
+                                      {:failed (if (contains? admissible i)
+                                                 [] [:inadmissible])})))))))))
+
+(defn prepared-context
+  "SituatedRetyping.trial. The handed catalogue supplies fit eligibility
+   by original position. Forecast attempts come from the save's actions."
+  [view saved context search]
+  {:pre [(map? view) (map? saved) (map? context)]}
+  (if (:refusal context)
+    context
+    (let [menu (click/actions view saved)]
+      (if (:refusal menu)
+        menu
+        (let [candidates (:candidates context)
+              base (context-entries (:base context) (:admissible context))
+              entries (catalogue saved (:entries base) candidates)
+              extras (-' (count entries) (count (:entries base)))
+              eligibility (into (:eligibility base) (repeat extras nil))
+              data (assoc (split-trial-data saved menu entries candidates true)
+                          :eligibility eligibility)
+              prediction (:prediction data)]
+          (if (:refusal prediction)
+            prediction
+            (let [prepared (plan/trial-from view saved search (:menu context) data)]
+              (if (and (= :listing (:stage search)) (nil? (:refusal prepared)))
+                (assoc prepared :attempt-menu menu)
+                prepared))))))))
 
 (defn trial
   "SituatedSplitRow.trial at the initial reading."
-  [view saved proposals horizon]
-  (let [result (prepared view saved proposals horizon)]
-    (or (:model result) result)))
+  ([view saved proposals horizon]
+   (trial view saved proposals horizon false))
+  ([view saved proposals horizon displace?]
+   (let [result (prepared view saved proposals horizon displace?)]
+     (or (:model result) result))))
 
-(defn choose-with-menu [view saved candidates horizon]
-  (let [trial (prepared view saved candidates horizon)]
-    {:menu (:menu trial) :plan (plan/choose-trial saved trial)}))
+(defn choose-with-menu
+  ([view saved candidates horizon]
+   (choose-with-menu view saved candidates horizon false))
+  ([view saved candidates horizon displace?]
+   (let [trial (prepared view saved candidates horizon displace?)]
+     {:menu (:menu trial) :plan (plan/choose-trial saved trial)})))
 
-(defn choose [view saved candidates horizon]
-  (:plan (choose-with-menu view saved candidates horizon)))
+(defn choose
+  ([view saved candidates horizon]
+   (choose view saved candidates horizon false))
+  ([view saved candidates horizon displace?]
+   (:plan (choose-with-menu view saved candidates horizon displace?))))
 
-(defn check [view saved proposals horizon result]
-  (plan/check-trial saved (prepared view saved proposals horizon) result))
+(defn check
+  ([view saved proposals horizon result]
+   (check view saved proposals horizon false result))
+  ([view saved proposals horizon displace? result]
+   (plan/check-trial saved (prepared view saved proposals horizon displace?) result)))

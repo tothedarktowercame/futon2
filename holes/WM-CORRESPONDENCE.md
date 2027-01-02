@@ -1140,6 +1140,9 @@ These change how the code is laid out, not what the Lean states.
 | `barred`, `usable` | `barred?`, `usable?` | `barred-statements` lifecycle_retype_test |
 | `replacement`, `withdrawals`, `withdrawal`, `byConvention` | `withdrawals`, `withdrawal`, `by-convention` | `withdrawn-only-on-choice` lifecycle_retype_test |
 | `reset`, `replace`, `retype`, `SituatedRetyping.write` | `write` | `withdrawn-only-on-choice`, `invalid-replacement-answers` lifecycle_retype_test |
+| `question`, `faultEpoch`, `asked` (C88) | `unjudged-keys`, `fault-epoch`, `asked` | `stamp-before-the-answer`, `fault-epoch-and-exhaustion` fit_question_test |
+| `sameQuestion`, `exhausted`, `closedQuestion`; `repeated`, `noGuess`, `onNoneFits`, `notFinished`, `changedQuestion` (theorems) | `same-question?`, `closed-question?` | `closing-only-the-same-question`, `fault-epoch-and-exhaustion` fit_question_test |
+| `mechanical`, `stamp`, `remember`; `onMechanical` (theorem) | `mechanical?`, `stamp`, `remember` | `no-stamp-for-unsound-or-positive-batch`, `stamped-readers-and-nil` fit_question_test |
 
 - `statement-fault?` alone decides whether a fill's audit blames the statement; item 5 will narrow it.
 - Outside the Lean: a malformed answer or a trail that cannot be read is returned by name with the save as it was, the old statement still on the row.
@@ -1545,7 +1548,7 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | Lean | Clojure | Checked by |
 |---|---|---|
 | `prob`:30 | `plan_split_row/prob` 14 | `example-masses` plan_split_row_test:37, calls it through the masses |
-| `post`:38 | `plan_split_row/post` 17 | `example-masses` plan_split_row_test:37, calls it |
+| `post`:38 | `plan_split_row/part-posterior` | `example-masses` plan_split_row_test:37, calls it |
 | `fillChance`:39 | `plan_split_row/fill-chance` 20 | `example-masses` plan_split_row_test:37<br>`comparison-refusal` plan_split_row_test:88, calls it |
 | `approval`:40 | `plan_split_row/approval` 31 | `example-masses` plan_split_row_test:37<br>`proposal-adequacy` plan_split_row_test:115, names it |
 | `parent`:48 | `plan_split_row/parent` 37 | `replaces-and-below` plan_split_row_test:60, checks it without naming it |
@@ -1556,8 +1559,8 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `sharesMatch`:94 | `plan_split_row/shares-match?` 40 | `replaces-and-below` plan_split_row_test:60<br>`proposal-order` plan_split_row_test:204, names it |
 | `below`:96 (theorem) | `plan_split_row/forecast` 71 | `replaces-and-below` plan_split_row_test:60, names it |
 | `rowId`:148 | `plan_split_row/row-id` 77 | `split-choices` plan_next_move_test:188, checks it without naming it |
-| `chanceFor`:149 | `plan_split_row/chance-for` 83 | `split-choices` plan_next_move_test:188, checks it without naming it |
-| `chanceTotal`:160 (theorem) | `plan_split_row/chance-for` 83 | `split-choices` plan_next_move_test:188, checks it without naming it |
+| `chanceFor`:149 | `plan_split_row/prediction-data` (one law per question or flat draft) | `split-choices` plan_next_move_test:188, checks it without naming it |
+| `chanceTotal`:160 (theorem) | `plan_split_row/prediction-data` | `split-choices` plan_next_move_test:188, checks it without naming it |
 | `readyEntry`:166 | `plan_split_row/ready-entry?` 80 | `replaces-only-its-own-row` plan_split_row_test:246, calls it |
 | `typingChance`:174 | `plan_typing_choice/chance-of` 238 | `example-masses` plan_split_row_test:37, calls it |
 | `q`:179 | `plan_typing_choice/chance-of` 238 | `example-masses` plan_split_row_test:37<br>`no-proposals` plan_split_row_test:95, calls it |
@@ -1579,10 +1582,48 @@ Only what that commit itself changes. In these rows the Lean file is named, sinc
 | `Example.finishOrder`:479 (theorem) | `plan_split_row/choose` 170 | `request-after-refusal` plan_split_row_test:182, names it |
 
 - **Called by the plan of one move** (`plan_next_move/choose`) when a split question or a waiting draft can be offered, and only then. None of the 220 open missions has one.
-- **Assumes** unreviewed, unbuilt, independent parts. A reviewed proposal or a built part would be priced wrongly; the caller must keep to that, and the Lean states no refusal for it.
+- **Parts that need something** are forecast by the section below. Each pass chance is conditional on the part's needs being done; a cause shared by two passes is counted twice (item 78 (a)).
 - **Two provisional numbers decide whether a split wins:** a question is priced as an ordinary addition at 1/4, whatever the row's own chance; a draft by `:proposal-adequacy` 1/2 (LifecycleFirstStep.Defaults.proposalAdequacy), to be learned from reviewed splits. The decision names the second when there is a split move.
 - The scores and masses in the tests are calculated in V-LEAN-84 and V-LEAN-109, not proved.
 - No row (abbreviations, fixtures and proof steps): `wins`, `sameTest`, `bounds`, `approvalBounds`, `fallback`, `nonneg`, `score`, `monotoneWin`, `Candidate`, `chancePositive`, `Base`, `Entry`, `fresh`, `qBounds`, `ordinary`, `project`, `active`, `owner`, `yields`, `supported`, `onePerRow`, `order`, `Example.r`, `Example.named`, `Example.other`, `Example.narrow`, `Example.view`, `Example.cat`, `Example.startSave`, `Example.afterRefusal`, `Example.hand`.
+
+### After a fault: which typings have a name: `SituatedRetyping.lean` at mathlib4 `761fc87acf` (V-LEAN-136, V-LEAN-160, V-LEAN-161, V-LEAN-171; C89B, C89C, C89D, C89E). No caller yet
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `ordinaryName`; `barredName`, `newBytes` (theorems) | `plan_retype/ordinary-name?` | `barred-statements-are-independent-of-the-key` plan_retype_test |
+| `alternatives` | `plan_retype/alternatives` | `only-the-alternative-needs-a-pattern`, `coverage-on-the-withdrawn-table` plan_retype_test |
+| `names`; `WholeClick.Retype.singleName` | `plan_retype/names` | `only-the-alternative-needs-a-pattern`, `ordinary-names-precede-alternatives` plan_retype_test |
+| `qualifies` | `plan_retype/qualifies?` | `only-the-alternative-needs-a-pattern`, `coverage-on-the-withdrawn-table` plan_retype_test |
+| `catalogue`; `missingName`, `newCatalogue` (theorems) | `plan_retype/catalogue` | `only-the-alternative-needs-a-pattern`, `no-fault-agrees-with-the-ordinary-reader` plan_retype_test |
+| `special` (C89C adds the third clause) | `plan_retype/special?` | `the-second-special-clause-applies-without-an-open-fault`, `an-ordinary-stamped-question-needs-the-finite-menu` plan_retype_test |
+| `canRequest` (C89C) | `plan_retype/can-request?` | `a-fault-can-ask-for-a-new-fit`, `fault-menu-and-admissible-replacement` plan_retype_test |
+| `requests`; `exhaustedOnly`, `freshRequest` (theorems; C89C) | `plan_retype/requests` | `a-stamp-closes-the-faults-question`, `exhausted-ordinary-questions` plan_retype_test |
+| `order`, `menu`; `WholeClickRetype.menuOrder` (C89C) | `plan_retype/order` | `fault-menu-and-admissible-replacement`, `order-keeps-the-other-row-between-the-fault-rows-actions`, `a-replacement-can-outlive-its-rows-ordinary-actions` plan_retype_test |
+| `entries`, `admissible`; `WholeClickRetype.twoEntries` (C89C) | `plan_retype/context` (`:base`, `:candidates`, `:admissible`) | `fault-menu-and-admissible-replacement`, `ordinary-context-agrees-on-menu-and-entries` plan_retype_test |
+| `entries`, `action`, `allowed`, `trial` (C89D) | `plan_split_row/prepared-context` | `supplied-order-and-distinct-owners`, `handed-ordinary-contexts-agree` plan_fuel_test |
+| `displaced`, `prediction` over a handed menu (C89D) | `plan_split_row/prepared-context` | `search-uses-saved-attempts-and-displacement` plan_fuel_test |
+| `scan`, `count`; `WholeClickRetype.three`, `shortOnFault` (C89D) | `plan_fuel/search`, `check-search` | `search-after-statement-fault` plan_fuel_test |
+| `pick`, `decide`, `resolve`; `heldOnly`, `offered`, `short` (C89E) | `plan_replan/decide` | `missing-patterns-and-delivery-precede-search`, `hand-over-uses-the-saved-hole-trial`, `hand-over-in-a-plan-tie-does-not-run-the-hole` plan_replan_test |
+| `SituatedReplan.decideMove`; `sufficient`, `noScan`, `namedReturn`, `offered`; `WholeClickRetype.finalChoice`, `firstPlan`, `triedAgain` (C89E) | `plan_replan/decide`, `check` | `actions-are-offered-and-returns-name-the-rows`, `enough-fuel-agrees-with-the-ordinary-choice`, `certificates-are-checked-against-the-saved-model` plan_replan_test |
+
+### A split forecast with its needs: `SituatedSplitRow.lean` at mathlib4 `761fc87acf` (V-LEAN-122, V-LEAN-137, V-LEAN-143, V-LEAN-160, V-LEAN-171; C69B)
+
+| Lean | Clojure | Checked by |
+|---|---|---|
+| `flatPart`, `simple` | `plan_split_row/flat-part?`, `simple?` | `flat-draft-can-release-an-outside-need`, `overlapping-gains` plan_split_row_test |
+| `freshParts`, `partRate` | `plan_split_row/part-rates` | `built-parts-are-not-drawn` plan_split_row_test |
+| `accepted`, `refused`, `forecast` | `plan_split_row/accepted`, `refused`, `forecast` | `built-parts-are-not-drawn` plan_split_row_test<br>`whole-click-quoted-lemma` whole_click_test |
+| `installAll`, `grants` | `plan_split_row/branch-table`; `lifecycle_split/install` is the one installer | `joint-fills-release-other-work` plan_split_row_test |
+| `freshWork`, `work` | `plan_split_row/work-draws` | `shared-work-has-one-draw`, `joint-keeps-the-refused-review-attempt` plan_split_row_test |
+| `branch`, `joint` | `plan_split_row/joint`; `plan_typing_choice/mass-by` | `credit-requires-each-link`, `parent-and-built-dependencies` plan_split_row_test |
+| `prediction` | `plan_split_row/predict` | `certificates-replay-the-dependent-table` plan_split_row_test |
+| `retain`; `SituatedRetyping.displaced`, `noDouble` (C89A) | `plan_split_row/retain-attempts` | `replacement-displaces-only-selected-attempts`, `joint-replacement-and-declined-review`, `check-rebuilds-with-the-displacement-setting` plan_split_row_test |
+| `partNames`, `namedIds`, `dependsOn`, `related`, `allowed` | `plan_split_row/compatible?`, `depends-on?`, `separate-reviews?`, `allowed` | `shared-review-constraints` plan_split_row_test |
+
+- 9943/13300 and 407663/665000 are Lean theorems (`SituatedNeedsForecast.Example`); the other masses are the verifiers' calculations.
+- Outside the Lean: a draft in which one part id occurs twice is refused by name before any forecast. The Lean proves distinct ids only for drafts the click wrote.
+- `hide` is an option of `prediction`, `prepared`, `trial`, `choose` and `check`, off unless asked for; no caller asks yet.
 
 ### `SituatedNextMove.lean` at mathlib4 `6eb3288f90` (V-LEAN-85, V-LEAN-111)
 
@@ -1929,6 +1970,7 @@ Code: futon2 main `a80b27cd0`; Lean read at mathlib4 `98e898ab67`. Every row is 
 | `LifecycleClick.NamingJudgment`, `NamingProposal`, `WholeClickNaming.refusedOn`, `selfJudgment`, `Example.positive` (d05413fffe, V-LEAN-157) | `naming-requests/naming-request` asks one seat what benefit the mission's text states, `naming-judge-request` asks another only whether it does, `naming-proposal` joins the two into a judged, repeated or not-stated proposal. Sent by `seat-jobs/name!`, which `click-entry/click!` calls for a mission chosen for a name. Whether a judgment is accepted is the turn's (claude-78's C77). Outside the Lean: the cited words compared with their bytes; a benefit must be a code that was shown or words in the passage (ruling 33 (a)); a reply that arrived and is unusable gives no proposal (`:proposal nil`, the Lean's silence), and a job that gave no reply is a refusal that names the seat (item 39). |
 | `WholeClickSkim.drive`, `skim` (one reply per question), `LifecycleClick.SkimReply` (f80f00d402, 27417f110c); `WholeClickNaming.asked`, `LifecycleClick.NamingProposal` (d05413fffe, V-LEAN-157) | `seat-jobs/skim!` and `name!` ask one seat, then a different one, each once, and hand back one reply or one proposal. A barred name, "none stated" or an unusable proposing reply goes to no judge. Outside the Lean: sending, deadlines and tokens. A skim reply that cannot be read is a refusal (claude-67, item 35 (b)); a naming reply that arrived and cannot be read is `:proposal nil`, and a job that failed or never answered is a refusal with no `:proposal` (item 39). `click-entry/click!` calls `skim!` (next row); it calls `name!` once for a mission chosen for a name | `seat-jobs-test/skim-keeps-the-judged-answer-even-for-another-hash`, `skim-keeps-the-first-exchange-when-the-judge-gives-no-reply`, `naming-judgments-join-before-the-record-is-compacted`, `naming-does-not-send-barred-none-or-unreadable-to-the-judge`, `naming-without-a-job-reply-is-not-an-unusable-proposal` |
 | `WholeClickSkim.skipped`, `Asking`, `offer`, `next`, `drive`, `skim`, `handoff`, `worked`, `click` (f80f00d402, V-LEAN-145), `dispatch`, `checkpoint` (d05413fffe, V-LEAN-157) | `click-entry/click!` with `:reader` holds the loop: `click-dispatch/begin`, a question to two seats, `take-reading`, the save, the record `skim.edn`, and again on the new state; then `after-readings`. Before work it reads `skim.edn` back from disk and replays its replies with the same pure functions on the first input; a difference refuses the click. When a mission with no stated benefit wins the wide list the click ends there (the naming turn is P-A9-65). Outside the Lean: no `:reader` means no question; a silent seat or a cost not measured ends the click before work with the readings kept (claude-67, item 35 (b)); no limit on the number of questions | `click-entry-test/three-skims-handoff-yes-and-no` (`Example.Three.yesWorks`, `noWorks`), `a-refused-skim-uses-the-mission-for-this-click` (`Example.badHash`), `no-question-left-uses-the-ordinary-choice` (`noQuestion`), `cannot-tell-does-not-ask-a-mission-twice` (`onePerMission`), `a-changed-reply-on-disk-stops-the-skim-handoff`, `a-naming-handoff-keeps-the-reading-that-preceded-it` |
+| `SelectionSkim.price`, `best`, `leaders`, `ranked` (27417f110c); `WholeClickNaming.origin`, `waiting` (d05413fffe) | `click-steps/skim-opening` prints them from skim.edn and the ordinary run; `click-ending/naming-text`; `click-briefing/questions-summary` | pages only (P-A9-51C). The one added value is `:origin` in skim.edn, from `saved-name/origin`, compared at the replay. `:if-yes` and `:if-no` are best scores, not chances |
 | `WholeClickNaming.Turn` (`last`, `lengthEntry`, `closed`, `why`, `storeAt`), `oneReason`, `Example.namedClick`, `savedB`, `chargedNaming`, `second`; `WholeClickSkim.DispatchRecord`, `dispatch`, `checkpoint` (d05413fffe, V-LEAN-157) | `click-entry/click!` with `:reader`: a mission with no stated benefit that wins the wide list gets one naming question and the click then ends. The turn and the record are `click-dispatch`'s; before the save, `skim.edn` and `naming.edn` are read back from disk and given to `check-naming` with the first input. One mission is saved, its pattern list unchanged; neither table learns. Outside the Lean: a seat that never answers makes no turn and saves nothing for it (claude-67, item 39); the pages' words. | `named-click-saved-b-and-charged-naming`, `second-click-reads-the-saved-name`, `no-gain-has-one-ending`, `a-barred-name-is-not-sent-again`, `edited-naming-verdict-is-refused-before-the-save`, `named-b-keeps-the-other-mission-and-its-patterns` click_entry_test |
 | `LifecycleClick.settled`, `NeedsExample.overlapOpen`, `overlapDone` (1a1bc4ca06, V-LEAN-91) | `click-entry/click!`; `click-ending/page` says when finished work is not counted yet, for which holes it waits, and when the hole counts as done | `click-entry-test/overlap-open-and-done-across-a-second-jvm` (two clicks; A9 starts at 3/5 so that it is chosen first), `a-failed-need-stops-the-click-before-the-row-that-waits-for-it` (`failedMenu`, 0fd1e0d027, V-LEAN-95), `a-hole-settled-by-another-row-is-not-credited-with-its-own-work`, `page-names-only-distinct-open-needs` |
 | `SelectionMissionReading.priorQ`, `pendingQ` | `click-steps/steps`, steps 1 to 3 | `click-steps-test/lean-examples`: 3/5 and 5/7 |
