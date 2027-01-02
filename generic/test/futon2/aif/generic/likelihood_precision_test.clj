@@ -108,7 +108,8 @@
   (is (= :could-not-say (first-part (z/point-input uniform uniform-logs {:kind :could-not-say}))))
   ;; A general soft vector need not agree with the whole vector.
   (is (:valid (z/check-input {:Az uniform :vecK [1/2 1/2] :obsK 0}
-                            {:kind :soft :K uniform :xi [1/2 1/2] :l [1 0]} 0))))
+                            {:kind :soft :K uniform :xi [1/2 1/2] :l [1 0]
+                             :logK uniform-logs :likelihood [1/2 1/2]} 0))))
 
 (def settle-options {:delta 3/250 :delta-l 1/1000 :exponent-bound 2 :n 4096
                      :fuel 12 :epsilon 1/16 :bisect-fuel 12})
@@ -273,3 +274,66 @@
     (is (= :input_whole_vector (first-part (z/check-input (assoc active :vecK [1 0])
                                                           {:kind :soft :K (:Az active)
                                                            :xi [1 0] :l [0 0]} 1/8))))))
+
+(deftest outcome-index-is-checked-even-when-it-is-not-a-point
+  (doseq [[mask v] [[true [1 0]] [true [1/2 1/2]] [false [0 0]]]
+          outcome [nil 0.0 1/2 -1 2 4294967297]]
+    (let [table (assoc flatten-case :rcvK mask :vecK v :obsK outcome)
+          expected {:part :obsK :recorded outcome :outcomes 2}]
+      (is (= [expected] (:errors (z/check-vectors table 2))))
+      (is (= [expected] (:errors (z/check-flattened table flatten-cert flatten-step flatten-options))))
+      (is (= [expected] (:errors (z/check-input table {:kind :soft} 0))))
+      (is (= [expected] (:errors (z/one-indices outcome 2)))))))
+
+(deftest flattened-check-requires-the-known-c-horizon
+  (let [short (assoc flatten-step :policy [[0]])]
+    (is (= [{:part :flatten_C :shape true :expected-rows 2 :recorded-rows 1}]
+           (:errors (z/check-flattened flatten-case flatten-cert short flatten-options))))
+    (is (:valid (z/check-flattened flatten-case flatten-cert (assoc short :C [[1/2 1/2] [1/2 1/2]])
+                                   flatten-options)))))
+
+(deftest public-arithmetic-refuses-malformed-saved-arguments
+  (let [bad-cert (assoc-in precision-cert [:temper :logA 0] [0])
+        point (z/point-input uniform uniform-logs {:kind :said :value 0})
+        table (:table point)
+        receipt (:receipt point)]
+    (doseq [[part result]
+            [[:temper_shape (z/check-tempered uniform 2 nil uniform flatten-options)]
+             [:Ak_shape (z/temper-table {:row [1]} 1 settle-options)]
+             [:rate_shape (z/rate-terms {} received precision-cert 0 0)]
+             [:precision_certificate_shape (z/rate-terms smoothed received nil 0 0)]
+             [:logA_shape (z/rate-terms smoothed received bad-cert 0 0)]
+             [:rcvK (z/rate-terms smoothed [9] precision-cert 0 0)]
+             [:vecK (z/rate-terms smoothed [{:rcvK false :vecK nil}] precision-cert 0 0)]
+             [:kind_table_shape (z/raw-rate [] smoothed received precision-cert 0 0)]
+             [:rate0 (z/raw-rate {:rate0 1.0} smoothed received precision-cert 0 0)]
+             [:precision_shape (z/next-rate precision-case nil)]
+             [:precision_setting_shape (z/next-rate precision-case (assoc precision-record :omega 1.0))]
+             [:rate_shape (z/check-precision precision-case nil received
+                                             precision-record precision-cert precision-options)]
+             [:precision_certificate_shape (z/check-precision precision-case smoothed received
+                                                              precision-record [] precision-options)]
+             [:precision_shape (z/settle precision-case smoothed received nil settle-options)]
+             [:point_reading (z/point-input uniform uniform-logs 1)]
+             [:kind_table_shape (z/check-vectors nil 2)]
+             [:kind_table_shape (z/check-input 7 receipt 0)]
+             [:input_logK_shape (z/check-input table (assoc receipt :logK {}) 0)]
+             [:input_likelihood_shape (z/check-input table (assoc receipt :likelihood [1/2]) 0)]
+             [:step_shape (z/check-flattened flatten-case flatten-cert [] flatten-options)]
+             [:policy_shape (z/check-flattened flatten-case flatten-cert
+                                                (assoc flatten-step :policy [7]) flatten-options)]
+             [:record_shape (z/check-trial-kinds nil {} nil {} nil precision-options)]
+             [:kind_certificates_shape (z/check-trial-kinds {} {} [] {} [] precision-options)]
+             [:kind_counts_shape (z/check-kind-counts {} {} [] nil 0)]]]
+      (is (= part (first-part result))))))
+
+(deftest kind-counts-forget-d-before-adding-the-first-smoothed-mass
+  (let [initial {:Ak [[1]] :Ck [1]}
+        counts {:aBefore [[1]] :aAfter [[1]] :cBefore [1] :cAfter [1]}
+        record {:step [{:D [1] :E [{:value 1}] :posterior [1]}] :stop 0
+                :smoothed [[1]] :dBefore [1] :dAfter [3/2] :eBefore [1] :eAfter [1]
+                :etaA 0 :etaC 0 :etaE 0 :omegaA 1 :omegaC 1 :omegaD 1/2 :omegaE 1}]
+    (is (:valid (z/check-kind-counts record initial [nil] counts 0)))
+    (is (= :d_after (first-part (z/check-kind-counts (assoc record :omegaD 1) initial [nil] counts 0))))
+    (is (= :dHanded_shape (first-part (z/check-kind-counts (assoc record :dHanded 1.0) initial [nil]
+                                                         counts 0))))))

@@ -16,11 +16,14 @@
      (and (some? left) (not (and (map? left) (map? right)))) {:part :precision_shape})))
 
 (defn ^{:spec/lean "DarkTower.AIF.QPrecisionFirst"} check-first [initial precision]
-  {:pre [(map? initial) (map? precision)]}
+  {:pre []}
   (let [rate0 (:rate0 initial)
         rate1 (:rate1 precision)]
     (verdict
-     (when-not (and (precision/exact? rate0) (precision/exact? rate1) (= rate0 rate1))
+     (cond
+       (not (map? initial)) {:part :kind_table_shape}
+       (not (map? precision)) {:part :precision_shape}
+       (not (and (precision/exact? rate0) (precision/exact? rate1) (= rate0 rate1)))
        {:part :first_rate :recorded rate0 :expected rate1}))))
 
 (defn- scale-of [p]
@@ -69,14 +72,18 @@
   external record below the floor can satisfy QPrecision but is not a
   producer's saved next. Refuse it instead of silently changing the seam."
   [initial precision options]
-  {:pre [(map? initial) (map? precision) (map? options)]}
-  (let [error (mode-options-error options)
+  {:pre [(map? options)]}
+  (let [error (or (when-not (map? initial) {:part :kind_table_shape})
+                  (when-not (map? precision) {:part :precision_shape})
+                  (mode-options-error options))
         recorded (:next precision)
         muted (:muted initial)
         floor (:floor precision)]
     (cond
       error {:status :refused :errors [error]}
       (not (boolean? muted)) {:status :refused :errors [{:part :muted}]}
+      (and muted (not (precision/exact? (:rate0 initial))))
+      {:status :refused :errors [{:part :rate0}]}
       (not (precision/exact? recorded)) {:status :refused :errors [{:part :next_rate}]}
       (and muted (not= recorded (:rate0 initial))) {:status :refused :errors [{:part :muted_next}]}
       (and (not muted) (not (and (precision/exact? floor) (pos? floor) (>= recorded floor))))
@@ -126,13 +133,15 @@
   "Check the ordinary run at epsilon/3 and the one-kind bundle. This is a
   standalone boundary. Neither ordinary checking nor carry dispatches here."
   [record bundle options]
-  {:pre [(map? record) (map? options)]}
+  {:pre [(map? options)]}
   (let [initial (:initial bundle)
         tables (:tables bundle)
         p (:precision bundle)
         counts (:counts bundle)]
-    (if (not (and (map? initial) (map? p) (map? counts)))
-      (verdict {:part :kind_bundle})
+    (cond
+      (not (map? record)) (verdict {:part :record_shape})
+      (not (and (map? bundle) (map? initial) (map? p) (map? counts))) (verdict {:part :kind_bundle})
+      :else
       (let [kind (precision/check-trial-kinds record initial tables p (:certificates bundle) options)]
         (if (not (:valid kind))
           (assoc kind :kind-check kind)

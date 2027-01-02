@@ -99,7 +99,7 @@
       (is (= expected (part (carry/check-follows first first options))))
       (is (= expected (part (carry/carry-rate (:initial first) (:precision first) options)))))))
 
-(deftest standalone-combined-check-reuses-ordinary-run-replay
+(defn saved-fixture []
   (let [input {:states [:s] :observations [:o] :actions [:u] :horizon 1
                :A [[1]] :B [[[1]]] :C [[1] [1]] :D [1] :E {:policies [[0]] :weights [1]}
                :preference-extension :repeat-last :beta-prior 1 :delta-beta 1/8
@@ -116,7 +116,11 @@
                 :precision {:zeta 1 :rate 1 :floor 1/2 :rate1 1 :omega 1 :next 1}
                 :counts {:aBefore [[1]] :aAfter [[3]] :cBefore [1] :cAfter [3]}
                 :certificates {:flatten [cert cert] :precision {:temper cert :Tz [[1]]}}}
-        options {:delta 0 :delta-l 0 :exponent-bound 1 :n 64 :epsilon 0}
+        options {:delta 0 :delta-l 0 :exponent-bound 1 :n 64 :epsilon 0}]
+    {:record record :bundle bundle :options options}))
+
+(deftest standalone-combined-check-reuses-ordinary-run-replay
+  (let [{:keys [record bundle options]} (saved-fixture)
         checked (carry/check-kinds record bundle options)]
     (is (:valid checked) (pr-str checked))
     (is (= :valid (get-in checked [:run-verdict :run])))
@@ -145,3 +149,79 @@
     (is (= :ok (:status exact) (:status rounded)))
     (is (= {:a [[4/3 4/3]] :c [4/3 4/3] :d [4/3] :e [4/3]} (get-in exact [:input :counts])))
     (is (= {:a [[3/2 3/2]] :c [3/2 3/2] :d [3/2] :e [3/2]} (get-in rounded [:input :counts])))))
+
+(defn check-trial-side [{:keys [record bundle options]}]
+  (z/check-trial-kinds record (:initial bundle) (:tables bundle) (:precision bundle)
+                       (:certificates bundle) options))
+
+(defn check-saved [{:keys [record bundle options]}]
+  (carry/check-kinds record bundle options))
+
+(deftest saved-outcome-and-preference-length-are-checked-by-both-entries
+  (let [fixture (saved-fixture)
+        run fixture
+        quiet (-> fixture
+                  (assoc-in [:bundle :tables 1 :rcvK] false)
+                  (assoc-in [:bundle :tables 1 :vecK] [0])
+                  (assoc-in [:record :rcv 1] {:kind :nothing}))]
+    (doseq [fixture [run quiet] value [nil 0.0 1/2 -1 1 4294967297]]
+      (let [changed (assoc-in fixture [:bundle :tables 1 :obsK] value)
+            expected [{:part :obsK :t 1 :recorded value :outcomes 1}]]
+        (is (= expected (:errors (check-trial-side changed))))
+        (is (= expected (:errors (check-saved changed))))))
+    (let [no-policy (update-in fixture [:record :step 0] dissoc :policy)
+          bad (assoc-in no-policy [:record :step 0 :C] [[1]])
+          expected [{:part :flatten_C :shape true :t 0 :expected-rows 2 :recorded-rows 1}]]
+      (is (= expected (:errors (check-trial-side bad))))
+      (is (= expected (:errors (check-saved bad)))))))
+
+(deftest carry-boundaries-name-malformed-saved-arguments
+  (let [first (bundle 4/3 false)]
+    (is (= :kind_table_shape (part (carry/check-first nil (:precision first)))))
+    (is (= :precision_shape (part (carry/check-first (:initial first) []))))
+    (is (= :precision_shape (part (carry/carry-rate (:initial first) 1.0 exact-mode))))
+    (is (= :kind_table_shape (part (carry/carry-rate [] (:precision first) exact-mode))))
+    (is (= :precision_shape (part (carry/check-follows first (assoc first :precision 1.0) exact-mode))))
+    (is (= :record_shape (part (carry/check-kinds [] nil {}))))))
+
+(def mutation-paths
+  [[:record] [:record :step] [:record :step 0] [:record :step 0 :A] [:record :step 0 :A 0]
+   [:record :step 0 :C] [:record :step 0 :C 1] [:record :step 0 :obs] [:record :step 0 :B]
+   [:record :step 0 :E] [:record :step 0 :posterior] [:record :stop] [:record :smoothed]
+   [:record :smoothed 0] [:record :rcv] [:record :rcv 0] [:record :rcv 0 :K] [:record :rcv 0 :xi]
+   [:record :rcv 0 :l] [:record :rcv 0 :logK] [:record :rcv 0 :likelihood] [:record :omegaD]
+   [:record :dAfter] [:record :dHanded]
+   [:bundle] [:bundle :initial] [:bundle :initial :obsK] [:bundle :tables] [:bundle :tables 0]
+   [:bundle :tables 0 :obsK] [:bundle :tables 0 :vecK] [:bundle :tables 0 :Az]
+   [:bundle :precision] [:bundle :precision :rate] [:bundle :precision :next] [:bundle :precision :floor]
+   [:bundle :counts] [:bundle :counts :aBefore 0] [:bundle :counts :cAfter]
+   [:bundle :certificates] [:bundle :certificates :flatten] [:bundle :certificates :flatten 0]
+   [:bundle :certificates :precision] [:bundle :certificates :precision :Tz]])
+
+(def mutation-values [nil {} [] 1.0 [1 0]])
+
+(deftest malformed-saved-records-return-verdicts
+  (let [fixture (saved-fixture)]
+    (doseq [path mutation-paths value mutation-values
+            :when (not= (get-in fixture path) value)]
+      (let [bad (assoc-in fixture path value)]
+        (is (boolean? (:valid (check-saved bad))) (pr-str [path value :combined]))
+        (is (boolean? (:valid (check-trial-side bad))) (pr-str [path value :trial]))))))
+
+(deftest saved-layer-shapes-have-own-names
+  (let [ok (saved-fixture)]
+    (doseq [[path value expected]
+            [[[:bundle :initial :obsK] nil :obsK]
+             [[:record :step 0] 1.0 :step_shape]
+             [[:record :rcv 0] 1.0 :receipt_shape]
+             [[:bundle :certificates :flatten 0] 1.0 :temper_shape]
+             [[:bundle :precision] 1.0 :precision_shape]
+             [[:bundle :tables] nil :kind_steps_shape]]]
+      (is (= expected (part (check-trial-side (assoc-in ok path value))))))
+    (let [unused (-> ok
+                     (assoc-in [:record :step 0] nil)
+                     (assoc-in [:bundle :certificates :flatten 0] 1.0))]
+      (is (= :temper_shape (part (check-trial-side unused)))))
+    (let [muted (bundle 4/3 true)]
+      (is (= :rate0 (part (carry/carry-rate (assoc (:initial muted) :rate0 1.0)
+                                            (:precision muted) exact-mode)))))))

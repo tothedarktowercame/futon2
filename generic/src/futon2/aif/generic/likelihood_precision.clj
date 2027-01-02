@@ -94,7 +94,8 @@
                                                        (assoc (get-in seen [a l]) w true)))))))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTempered"} check-tempered
-  "Check both LogCerts and the cross-multiplied normalization per cell."
+  "Check both LogCerts and the cross-multiplied normalization per cell.
+  The JVM LogCert adapter requires n <= Integer/MAX_VALUE. Lean does not."
   [Ak expo cert Az options]
   {:pre [(map? options)]}
   (let [dims (shape Ak)
@@ -103,6 +104,7 @@
         error (temper-options-error expo options)]
     (cond
       error (verdict error)
+      (not (map? cert)) (verdict {:part :temper_shape})
       (not (and dims (matrix-of? Ak states width))) (verdict {:part :Ak_shape})
       (not (matrix-of? (:logA cert) states width)) (verdict {:part :logA_shape})
       (not (matrix-of? (:w cert) states width)) (verdict {:part :weight_shape})
@@ -260,9 +262,7 @@
           (recur (inc' s) (+' rate (*' x (:rate row)))
                  (+' slack (*' (magnitude x) (:slack row)))))))))
 
-(defn ^{:spec/lean "DarkTower.AIF.rateSlack"} rate-terms
-  "Return qrateOf's increment and rateSlack together. Nil smoothed rows
-  stand for zero, as do missing tables and unreceived kinds."
+(defn- rate-terms*
   [smoothed tables certificate delta dl]
   {:pre [(vector? smoothed) (vector? tables) (= (count smoothed) (count tables))
          (map? certificate) (vector? (:Tz certificate))
@@ -280,26 +280,10 @@
               (recur (inc' t) (+' rate (:rate term)) (+' slack (:slack term))))
             (recur (inc' t) rate slack)))))))
 
-(defn ^{:spec/lean "DarkTower.AIF.qrateOf"} raw-rate
-  "Add the initial rate once to the masked increment, retaining its slack."
-  [initial smoothed tables certificate delta dl]
+(defn- raw-rate* [initial smoothed tables certificate delta dl]
   {:pre [(map? initial) (exact? (:rate0 initial))]}
-  (let [terms (rate-terms smoothed tables certificate delta dl)]
+  (let [terms (rate-terms* smoothed tables certificate delta dl)]
     (assoc terms :rate (+' (:rate0 initial) (:increment terms)))))
-
-(defn ^{:spec/lean "DarkTower.AIF.PrecisionSettings.carriedRate"} next-rate
-  "Store the floored value itself, including when a tolerant checker would
-  have accepted a slightly smaller rational. A muted rate is carried exactly."
-  [initial precision]
-  {:pre [(map? initial) (map? precision) (boolean? (:muted initial))
-         (exact? (:rate0 initial))
-         (or (:muted initial) (and (exact? (:rate precision)) (exact? (:floor precision))
-                                   (exact? (:omega precision)) (exact? (:rate1 precision))))]}
-  (if (:muted initial)
-    (:rate0 initial)
-    (max (:floor precision)
-         (+' (*' (:omega precision) (:rate precision))
-             (*' (-' 1 (:omega precision)) (:rate1 precision))))))
 
 (defn- precision-options-error [options]
   {:pre [(map? options)]}
@@ -339,10 +323,62 @@
             (cond
               (and (some? table) (not (and (map? table) (boolean? (:rcvK table)))))
               {:part :rcvK :t t}
-              (and (true? (:rcvK table)) (not (row-of? (:vecK table) width)))
+              (and (some? table) (not (row-of? (:vecK table) width)))
               {:part :vecK :t t}
               (and (some? masses) (not (row-of? masses states))) {:part :smoothed :t t}
               :else (recur (inc' t)))))))))
+
+(defn- rate-input-error [smoothed tables certificate]
+  {:pre []}
+  (let [Tz (:Tz certificate)
+        dims (shape Tz)]
+    (cond
+      (not (and (map? certificate) (map? (:temper certificate))
+                dims (matrix-of? Tz (first dims) (second dims))))
+      {:part :precision_certificate_shape}
+      (not (matrix-of? (get-in certificate [:temper :logA]) (first dims) (second dims)))
+      {:part :logA_shape}
+      :else (rate-source-error smoothed tables (first dims) (second dims)))))
+
+(defn ^{:spec/lean "DarkTower.AIF.rateSlack"} rate-terms
+  "Return the rate increment and slack. Nil trace slots retain their
+  meaning as absent smoothing or an absent kind."
+  [smoothed tables certificate delta dl]
+  {:pre [(exact? delta) (>= delta 0) (exact? dl) (>= dl 0)]}
+  (let [error (rate-input-error smoothed tables certificate)]
+    (if error {:status :refused :errors [error]}
+        (rate-terms* smoothed tables certificate delta dl))))
+
+(defn ^{:spec/lean "DarkTower.AIF.qrateOf"} raw-rate
+  "Add the initial rate once to the masked increment, retaining its slack."
+  [initial smoothed tables certificate delta dl]
+  {:pre [(exact? delta) (>= delta 0) (exact? dl) (>= dl 0)]}
+  (let [error (or (when-not (map? initial) {:part :kind_table_shape})
+                  (when-not (exact? (:rate0 initial)) {:part :rate0})
+                  (rate-input-error smoothed tables certificate))]
+    (if error {:status :refused :errors [error]}
+        (raw-rate* initial smoothed tables certificate delta dl))))
+
+(defn ^{:spec/lean "DarkTower.AIF.PrecisionSettings.carriedRate"} next-rate
+  "Store the floored value itself, including when a tolerant checker would
+  have accepted a slightly smaller rational. A muted rate is carried exactly."
+  [initial precision]
+  {:pre []}
+  (let [error (cond
+                (not (map? initial)) {:part :kind_table_shape}
+                (not (map? precision)) {:part :precision_shape}
+                (not (boolean? (:muted initial))) {:part :muted}
+                (not (exact? (:rate0 initial))) {:part :rate0}
+                (not (:muted initial))
+                (let [field (some (fn [key] (when-not (exact? (get precision key)) key))
+                                  [:rate :floor :omega :rate1])]
+                  (when field {:part :precision_setting_shape :field field})))]
+    (cond
+      error {:status :refused :errors [error]}
+      (:muted initial) (:rate0 initial)
+      :else (max (:floor precision)
+                 (+' (*' (:omega precision) (:rate precision))
+                     (*' (-' 1 (:omega precision)) (:rate1 precision)))))))
 
 (defn- check-active [initial precision terms eps]
   {:pre [(map? initial) (map? precision) (map? terms) (exact? eps) (>= eps 0)]}
@@ -363,27 +399,29 @@
   "Check the settled certificate. The active qrate check includes rateSlack.
   The tolerant next-rate clause accepts exactly the stated residual."
   [initial smoothed tables precision certificate options]
-  {:pre [(map? initial) (map? precision) (map? options)]}
+  {:pre [(map? options)]}
   (let [Ak (:Ak initial)
-        budget-error (precision-options-error options)
+        budget-error (or (when-not (map? initial) {:part :kind_table_shape})
+                         (when-not (map? precision) {:part :precision_shape})
+                         (when-not (map? certificate) {:part :precision_certificate_shape})
+                         (precision-options-error options))
         tempered (when-not budget-error
                    (check-tempered Ak (:zeta precision) (:temper certificate) (:Tz certificate) options))
+        dims (shape Ak)
         error (or budget-error (first (:errors tempered))
-                  (precision-settings-error initial precision))
+                  (precision-settings-error initial precision)
+                  (rate-source-error smoothed tables (first dims) (second dims)))
         eps (:epsilon options)]
     (cond
       error (verdict error)
       (:muted initial)
       (verdict (cond
+                 (not (exact? (:rate precision))) {:part :rate_shape}
                  (not (zero? (:zeta precision))) {:part :muted_zeta}
                  (not= (:next precision) (:rate0 initial)) {:part :muted_next}))
       :else
-      (let [dims (shape Ak)
-            source-error (rate-source-error smoothed tables (first dims) (second dims))]
-        (verdict (or source-error
-                     (let [terms (raw-rate initial smoothed tables certificate
-                                           (:delta options) (:delta-l options))]
-                       (check-active initial precision terms eps))))))))
+      (let [terms (raw-rate* initial smoothed tables certificate (:delta options) (:delta-l options))]
+        (verdict (check-active initial precision terms eps))))))
 
 (defn- settled-candidate [initial observations settings options prepared z]
   {:pre [(map? initial) (map? observations) (map? settings)
@@ -395,7 +433,7 @@
             muted? (:muted initial)
             terms (if muted?
                     {:rate (:rate0 initial) :slack 0}
-                    (raw-rate initial (:smoothed observations) (:tables observations)
+                    (raw-rate* initial (:smoothed observations) (:tables observations)
                               certificate (:delta options) (:delta-l options)))
             rate (:rate terms)
             precision (assoc (assoc settings :zeta z) :rate rate)
@@ -437,18 +475,23 @@
                    :errors (get-in result [:check :errors])}))))))
 
 (defn settle
-  "Bisect only on signs certified by the rate enclosure. The returned
-  precision is accepted by check-precision, with the caller's settings."
+  "Bisect only on signs certified by the rate enclosure. With nonnegative
+  smoothed masses the active root is unique. Signed masses may lead to an
+  :indeterminate result. The returned precision passes check-precision."
   [initial smoothed tables settings options]
-  {:pre [(map? initial) (map? settings) (map? options)]}
+  {:pre [(map? options)]}
   (let [Ak (:Ak initial)
         dims (shape Ak)
-        error (or (precision-options-error options) (likelihood-error Ak)
+        muted-without-trace? (and (true? (:muted initial)) (nil? smoothed) (nil? tables))
+        masses (if muted-without-trace? [] smoothed)
+        kind-tables (if muted-without-trace? [] tables)
+        error (or (when-not (map? initial) {:part :kind_table_shape})
+                  (when-not (map? settings) {:part :precision_shape})
+                  (precision-options-error options) (likelihood-error Ak)
                   (precision-settings-error initial settings)
                   (when-not (and (fuel? (:fuel options)) (fuel? (:bisect-fuel options)))
                     {:part :fuel})
-                  (when-not (:muted initial)
-                    (rate-source-error smoothed tables (first dims) (second dims))))]
+                  (rate-source-error masses kind-tables (first dims) (second dims)))]
     (if error
       {:status :refused :errors [error]}
       (let [prepared (prepared-likelihood Ak (:fuel options))]
@@ -456,12 +499,19 @@
           {:status :indeterminate :reason :temper-certificate
            :errors [(:error prepared)]
            :bracket [0 (if (:muted initial) 0 (/ 1 (:floor settings)))]}
-          (settle-bracket initial {:smoothed smoothed :tables tables} settings options prepared))))))
+          (settle-bracket initial {:smoothed masses :tables kind-tables} settings options prepared))))))
+
+(defn- outcome-error [outcome width]
+  {:pre [(integer? width) (pos? width)]}
+  (when-not (and (integer? outcome) (>= outcome 0) (< outcome width))
+    {:part :obsK :recorded outcome :outcomes width}))
 
 (defn ^{:spec/lean "DarkTower.AIF.oneIndices"} one-indices
   [outcome width]
-  {:pre [(integer? width) (pos? width) (integer? outcome) (>= outcome 0) (< outcome width)]}
-  {:tagged [0 outcome] :whole [outcome] :whole-inverse outcome})
+  {:pre [(integer? width) (pos? width)]}
+  (let [error (outcome-error outcome width)]
+    (if error {:status :refused :errors [error]}
+        {:tagged [0 outcome] :whole [outcome] :whole-inverse outcome})))
 
 (defn- point-vector [outcome width]
   {:pre [(integer? width) (pos? width) (integer? outcome) (>= outcome 0) (< outcome width)]}
@@ -471,7 +521,7 @@
   "Build the stored soft receipt and its one-kind observation fields.
   logK is supplied by the existing soft likelihood certificate producer."
   [Az logK reading]
-  {:pre [(map? reading)]}
+  {:pre []}
   (let [dims (shape Az)
         states (first dims)
         width (second dims)
@@ -494,11 +544,14 @@
     (and (integer? o) (>= o 0) (< o width) (= (:vecK table) (point-vector o width)))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QVectors"} check-vectors [table width]
-  {:pre [(map? table) (integer? width) (pos? width)]}
+  {:pre [(integer? width) (pos? width)]}
   (let [v (:vecK table)
-        mask (:rcvK table)]
+        mask (:rcvK table)
+        outcome (outcome-error (:obsK table) width)]
     (verdict
      (cond
+       (not (map? table)) {:part :kind_table_shape}
+       outcome outcome
        (not (boolean? mask)) {:part :rcvK}
        (not (row-of? v width)) {:part :vecK_shape}
        (and mask (some neg? v)) {:part :vecK_nonneg}
@@ -534,21 +587,26 @@
   "The single-kind QInputAt/QInputStored check. QSoftLik checks the
   receipt's separate likelihood and logK equations in the ordinary run."
   [table receipt delta]
-  {:pre [(map? table) (exact? delta)]}
+  {:pre [(exact? delta)]}
   (let [Az (:Az table)
         dims (shape Az)
         width (second dims)]
     (verdict
      (cond
+       (not (map? table)) {:part :kind_table_shape}
        (= :could-not-say (:kind receipt)) {:part :could-not-say}
        (not= :soft (:kind receipt)) {:part :received_needs_soft}
        (not (and dims (matrix-of? Az (first dims) width))) {:part :Az_shape}
        :else
-       (or (matrix-distance-error (:K receipt) Az delta :input_kernel)
+       (or (outcome-error (:obsK table) width)
+           (matrix-distance-error (:K receipt) Az delta :input_kernel)
            (when-not (and (row-of? (:xi receipt) width) (row-of? (:vecK table) width)
                           (= (:xi receipt) (:vecK table))) {:part :input_xi})
-           (when (and (points? table width) (not= (:l receipt) (:vecK table)))
-             {:part :input_whole_vector}))))))
+           (when (or (not (row-of? (:l receipt) width))
+                     (and (points? table width) (not= (:l receipt) (:vecK table))))
+             {:part :input_whole_vector})
+           (when-not (matrix-of? (:logK receipt) (first dims) width) {:part :input_logK_shape})
+           (when-not (row-of? (:likelihood receipt) (first dims)) {:part :input_likelihood_shape}))))))
 
 (defn- q-dist? [row delta]
   {:pre [(exact? delta)]}
@@ -567,9 +625,31 @@
           (let [error (row-distance-error (get rows t) preference delta :flatten_C)]
             (if error (assoc error :preference-step t) (recur (inc' t)))))))))
 
+(defn- preference-count-error [step length]
+  {:pre [(map? step) (integer? length) (pos? length)]}
+  (let [rows (:C step)]
+    (when-not (and (vector? rows) (= (count rows) length))
+      {:part :flatten_C :shape true :expected-rows length
+       :recorded-rows (when (vector? rows) (count rows))})))
+
+(defn- policy-preference-error [step]
+  {:pre [(map? step)]}
+  (when (contains? step :policy)
+    (let [policies (:policy step)]
+      (cond
+        (not (and (vector? policies) (every? vector? policies))) {:part :policy_shape}
+        (seq policies)
+        (let [horizon (count (first policies))]
+          (if (every? (fn [policy] (= (count policy) horizon)) policies)
+            (preference-count-error step (inc' horizon))
+            {:part :policy_shape}))))))
+
 (defn ^{:spec/lean "DarkTower.AIF.QFlattens"} check-flattened
+  "Check H+1 preference rows if a policy row gives H. A projection with
+  no policy row checks only the supplied rows. check-trial-kinds knows
+  the horizon from the record's step slots and always checks their count."
   [table certificate step options]
-  {:pre [(map? table) (map? step) (map? options)]}
+  {:pre [(map? options)]}
   (let [Ak (:Ak table)
         Az (:Az table)
         Ck (:Ck table)
@@ -577,10 +657,14 @@
         z (:zeta table)
         rate0 (:rate0 table)
         muted (:muted table)
-        tempered (check-tempered Ak z certificate Az options)
+        shape-error (cond (not (map? table)) {:part :kind_table_shape}
+                          (not (map? step)) {:part :step_shape})
+        tempered (when-not shape-error (check-tempered Ak z certificate Az options))
         width (second (shape Ak))]
     (verdict
-     (or (first (:errors tempered))
+     (or shape-error (first (:errors tempered))
+         (outcome-error (:obsK table) width)
+         (policy-preference-error step)
          (cond
            (> delta 1) {:part :delta_le_one}
            (let [factor (*' 4 (+' (:exponent-bound options) 1))]
@@ -588,7 +672,9 @@
            (not (every? (fn [row] (q-dist? row delta)) Ak)) {:part :Ak_distribution}
            (not (and (row-of? Ck width) (q-dist? Ck delta) (every? pos? Ck)))
            {:part :Ck_distribution}
+           (not (row-of? (:vecK table) width)) {:part :vecK_shape}
            (not (boolean? muted)) {:part :muted}
+           (not (exact? rate0)) {:part :rate0}
            (and muted (not (zero? z))) {:part :prior_zeta}
            (and (not muted)
                 (not (and (exact? rate0) (pos? rate0)
@@ -606,8 +692,9 @@
   (let [field (some (fn [k] (when (not= (get initial k) (get table k)) k)) same-kind-fields)]
     (when field {:part :kind_same :field field})))
 
-(defn- kind-step-error [initial table step receipt flatten options]
-  {:pre [(map? initial) (map? table) (or (nil? step) (map? step)) (map? options)]}
+(defn- kind-step-error [initial table step receipt flatten options length]
+  {:pre [(map? initial) (map? table) (or (nil? step) (map? step)) (map? options)
+         (integer? length) (pos? length)]}
   (let [width (second (shape (:Ak initial)))]
     (or (same-kind-error initial table)
         (first (:errors (check-vectors table width)))
@@ -616,17 +703,26 @@
           (and step (:rcvK table))
           (first (:errors (check-input table receipt (:delta options)))))
         (when (not= (= :nothing (:kind receipt)) (not (:rcvK table))) {:part :kind_mask})
-        (when step (first (:errors (check-flattened table flatten step options)))))))
+        (when step
+          (or (preference-count-error step length)
+              (first (:errors (check-flattened table flatten step options))))))))
 
 (defn ^{:spec/lean "DarkTower.AIF.QTrialKinds"} check-trial-kinds
   "The kind-side clauses. The engine's QRunValid remains a separate check."
   [record initial tables precision certificates options]
-  {:pre [(map? record) (map? initial) (map? precision) (map? options)]}
+  {:pre [(map? options)]}
   (let [steps (:step record)
         receipts (:rcv record)
         stop (:stop record)
         flatten (:flatten certificates)
-        budget-error (precision-options-error options)]
+        width (second (shape (:Ak initial)))
+        budget-error (or (when-not (map? record) {:part :record_shape})
+                         (when-not (map? initial) {:part :kind_table_shape})
+                         (when-not (map? precision) {:part :precision_shape})
+                         (when-not (map? certificates) {:part :kind_certificates_shape})
+                         (precision-options-error options)
+                         (when (and width (contains? initial :obsK))
+                           (outcome-error (:obsK initial) width)))]
     (cond
       budget-error (verdict budget-error)
       (> (*' 5 (:delta options)) (:epsilon options)) (verdict {:part :kind_budget})
@@ -646,12 +742,16 @@
             (let [table (get tables t)
                   step (get steps t)
                   receipt (get receipts t)
+                  slot (get flatten t)
                   error (cond
                           (not= (<= t stop) (some? table)) {:part :kind_step_iff}
+                          (and (some? step) (not (map? step))) {:part :step_shape}
+                          (and (some? receipt) (not (map? receipt))) {:part :receipt_shape}
+                          (and (some? slot) (not (map? slot)) (or (nil? table) (nil? step)))
+                          {:part :temper_shape}
                           (nil? table) nil
                           (not (map? table)) {:part :kind_steps_shape}
-                          (and (some? step) (not (map? step))) {:part :kind_steps_shape}
-                          :else (kind-step-error initial table step receipt (get flatten t) options))]
+                          :else (kind-step-error initial table step receipt slot options length))]
               (if error (verdict (assoc error :t t)) (recur (inc' t))))))))))
 
 (defn- positive-count-row? [row width]
@@ -778,7 +878,7 @@
   "Check one kind's count side table and the shared d/e counts. For a
   missing or unreceived kind the count statistic is zero."
   [record initial tables counts delta]
-  {:pre [(map? record) (map? initial) (map? counts)]}
+  {:pre []}
   (let [Ak (:Ak initial)
         dims (shape Ak)
         states (first dims)
@@ -786,8 +886,14 @@
     (verdict
      (cond
        (not (and (exact? delta) (>= delta 0))) {:part :delta_nonneg}
+       (not (map? record)) {:part :record_shape}
+       (not (map? initial)) {:part :kind_table_shape}
+       (not (map? counts)) {:part :kind_counts_shape}
        (not (and dims (matrix-of? Ak states width))) {:part :Ak_shape}
-       (not (vector? (:step record))) {:part :steps_shape}
+       (not (and (vector? (:step record))
+                 (every? (fn [step] (or (nil? step) (map? step))) (:step record)))) {:part :steps_shape}
+       (not (and (vector? tables) (= (count tables) (count (:step record))))) {:part :rate_shape}
+       (and (some? (:dHanded record)) (not (row-of? (:dHanded record) states))) {:part :dHanded_shape}
        (not (and (integer? (:stop record)) (>= (:stop record) 0)
                  (< (:stop record) (count (:step record))))) {:part :stop}
        :else
